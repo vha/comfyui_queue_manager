@@ -103,6 +103,9 @@ cookiecutter-pypackage-env/
 # Jetbrains IDEs
 .idea/
 
+# Machine-specific development notes
+/AGENTS.local.md
+
 # outputs
 /queue.json
 /data/

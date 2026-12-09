@@ -6,30 +6,26 @@ For ComfyUI itself, see the [official developer documentation](https://docs.comf
 
 ## Set up your fork
 
-You need a working ComfyUI installation, Git, and Node.js 22.12 or newer with npm. Bun can also be used for the GUI. Use ComfyUI's Python environment for the Python commands below; the automated checks currently use Python 3.12.
+Use Python 3.12 to match CI. ComfyUI is needed for live integration testing. The automated Python tests use stubs for ComfyUI services, and the JavaScript tests use Node's built-in runner.
 
-1. Fork the repository on GitHub.
-2. Clone your fork inside ComfyUI's `custom_nodes` folder. Keep the checkout named `comfyui_queue_manager`, because the browser asset paths use that name. Have only one copy of the extension installed.
-
-From `custom_nodes`, replacing `YOUR_USERNAME`:
+Clone your fork and set up a local Python environment from the repository root.
 
 ```sh
 git clone https://github.com/YOUR_USERNAME/comfyui_queue_manager.git comfyui_queue_manager
 cd comfyui_queue_manager
 git switch -c my-change
-python -m pip install ".[dev]"
+uv venv --python 3.12
+uv pip install -e '.[dev]'
 ```
 
-Install and build the GUI from the repository root:
+The checkout ships with a built GUI. To work on its React source, use Node.js 22.12 or newer and install the GUI dependencies from the repository root. Bun can also be used for the GUI.
 
 ```sh
-cd src/gui
-npm ci
-npm run build
-cd ../..
+npm --prefix src/gui ci
+npm --prefix src/gui run build
 ```
 
-Start ComfyUI as usual and open Queue Manager. The Python part runs inside ComfyUI and uses its queue and server.
+For live testing, put or symlink the checkout in ComfyUI's `custom_nodes` directory under the name `comfyui_queue_manager`. The browser asset paths use that name. Keep one installed copy. Start ComfyUI with its own Python environment and open Queue Manager.
 
 ## Where things live
 
@@ -116,8 +112,8 @@ The addresses must match `QM_DEV_URL` in `web/js/config.js` and `baseURL` in `sr
 From the repository root:
 
 ```sh
-python -m pytest -q tests/
-ruff check .
+uv run --no-sync pytest -q tests/
+uv run --no-sync ruff check .
 node --test tests/*.test.mjs
 ```
 
