@@ -1,13 +1,22 @@
+import os
 from pathlib import Path
-import sqlite3, threading
+import sqlite3
+import threading
 
-DB_PATH = Path(__file__).resolve().parents[2] / "data" / "qm-queue.db"
+DEFAULT_DB_PATH = Path(__file__).resolve().parents[2] / "data" / "qm-queue.db"
 _local = threading.local()
+
+
+def get_db_path() -> Path:
+    configured = os.environ.get("COMFYUI_QUEUE_DB_PATH", "").strip()
+    return Path(configured).expanduser().resolve() if configured else DEFAULT_DB_PATH
 
 
 def get_conn() -> sqlite3.Connection:
     if not hasattr(_local, "conn"):
-        _local.conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+        db_path = get_db_path()
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        _local.conn = sqlite3.connect(db_path, check_same_thread=False)
         _local.conn.execute("PRAGMA journal_mode=WAL")
         _local.conn.execute("PRAGMA synchronous=NORMAL")
         _local.conn.execute("PRAGMA foreign_keys=ON")

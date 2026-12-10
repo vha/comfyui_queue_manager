@@ -89,6 +89,7 @@ GET /queue_manager/queue?route=queue&page=0&page_size=25
 | `page` | Page number, starting at `0`. |
 | `page_size` | Jobs per page, from `1` to `200`. Uses the saved setting if omitted. |
 | `order` | Completed only: `desc` for newest first, `asc` for oldest first. Uses the saved setting if omitted. |
+| `summary` | Use `1` on Completed to omit workflow instructions and output node IDs from each row. |
 | `filters` | Limit the results using the filters below. |
 
 Response:
@@ -131,6 +132,12 @@ Each job is a list with five parts: queue priority (`12`), prompt ID, workflow i
 For GUI jobs, the saved name and workflow identity are usually in `extra_pnginfo.workflow.workflow_name` and `extra_pnginfo.workflow.id`, inside that same fourth part. API job details are in `queue_manager.name` and `queue_manager.workflow_id` when present.
 
 Completed jobs also include `outputs`, file counts (`total_files`, `total_images`, `total_videos`), and `execution_time` in seconds in their extra information. `outputs` may be absent and `execution_time` may be `null`.
+
+With `route=completed&summary=1`, rows keep the same five positions. The workflow instructions are `null`, the output node IDs are an empty list, and the extra information contains the job ID, `queue_manager` display metadata, and the completed output information.
+
+### GET /queue_manager/completed/{db_id}
+
+Read the saved five-part job for one completed row, including its workflow instructions. Use the numeric `db_id` from the row's extra information. Returns `404` if the job is missing from Completed.
 
 ### Filters shared by several endpoints
 

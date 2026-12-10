@@ -18,7 +18,8 @@ import {baseURL} from "../internals/config";
 import useEvent from "react-use-event-hook";
 import Button from "@mui/material/Button";
 import DeleteOutlineSharpIcon from "@mui/icons-material/DeleteOutlineSharp";
-import {apiCall, msgLoadWorkflow} from "../internals/functions";
+import {apiCall} from "../internals/functions";
+import {AppContext} from "../internals/app-context";
 import GalleryProgressBar from "../components/GalleryProgressBar";
 import {MediaItem} from "../components/MediaItem";
 import {OrderedMap} from "../models/OrderedMap";
@@ -26,6 +27,7 @@ import {useAppStore} from "../stores/appStore";
 import {useOptionsStore} from "../stores/optionsStore";
 
 export default function Gallery({items, activeItem}) {
+  const {loadQueueWorkflow} = useContext(AppContext);
   /**
    * Gallery state
    * @type {OrderedMap} - custom array of gallery items
@@ -180,8 +182,8 @@ export default function Gallery({items, activeItem}) {
     }
   });
 
-  const loadWorkflow = useEvent((event) => {
-    msgLoadWorkflow(mediaItem.queueItem.workflow, mediaItem.queueItem.number);
+  const loadWorkflow = useEvent(() => {
+    loadQueueWorkflow(mediaItem.queueItem.item);
   });
 
   const loadImage = useEvent(async (event) => {

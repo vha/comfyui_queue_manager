@@ -80,7 +80,7 @@ class QM_Queue:
     # NOTE: This hijack will make native queue API endpoint to not return pending items.
     # We do this to avoid bottleneck in the native queue when it goes massive
     # and to avoid duplicate bandwidth for requesting queue by execution store and queue manager.
-    def get_current_queue(self, page=0, page_size=0, route="queue", filters=None, return_meta=False, order=None):
+    def get_current_queue(self, page=0, page_size=0, route="queue", filters=None, return_meta=False, order=None, summary=False):
         # qm_log.info('get_current_queue: %d, %d', page, page_size)
         # Get the first page of the current queue
 
@@ -100,6 +100,8 @@ class QM_Queue:
                 case "archive":
                     order_string = f"ORDER BY {self._archive_order()}"
                 case "completed":
+                    if summary:
+                        select_string = "SELECT queue.id AS id, number, prompt_id, name, workflow_id"
                     order_string = "ORDER BY queue.updated_at ASC" if order == "asc" else "ORDER BY queue.updated_at DESC"
                     order_string += (
                         ", number ASC" if order == "asc" else ", number DESC"
@@ -152,7 +154,15 @@ class QM_Queue:
 
                 # array of prompts
                 for row in rows:
-                    item = json.loads(row["prompt"])
+                    if route == "completed" and summary:
+                        prompt_id = row["prompt_id"]
+                        metadata = {
+                            "name": row["name"] if row["name"] is not None else f"API job {prompt_id[:8]}",
+                            "workflow_id": row["workflow_id"] or f"api:{prompt_id}",
+                        }
+                        item = [row["number"], prompt_id, None, {"queue_manager": metadata}, []]
+                    else:
+                        item = json.loads(row["prompt"])
                     # Add db_id to the item
                     item[3]["db_id"] = row["id"]
 
@@ -205,6 +215,10 @@ class QM_Queue:
                 )
             else:
                 return running, pending
+
+    def get_completed_job(self, db_id):
+        row = read_single("SELECT prompt FROM queue WHERE id = ? AND status = 2", (db_id,))
+        return json.loads(row["prompt"])[:5] if row is not None else None
 
     def get_full_queue(self, route="queue", filters=None):
         with self.native_queue.mutex:

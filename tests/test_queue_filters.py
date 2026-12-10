@@ -61,6 +61,40 @@ def name_filter(name):
     return {"workflow_name": {"type": "workflow_name", "value": name, "valueLabel": name, "workflowId": "original"}}
 
 
+def test_completed_summary_keeps_display_data_and_loads_one_saved_job(filtered_queue):
+    prompt = add_job("completed", "", "original", 2)
+    prompt[2]["node"] = {"inputs": {"text": "x" * 10_000}}
+    prompt[3]["extra_pnginfo"]["workflow"]["nodes"] = [{"id": 1}]
+    prompt[4] = ["node"]
+    prompt.append({"api_key_comfy_org": "example-secret"})
+    add_job("still-pending", "", "original")
+    db_id = qm_db.read_single("SELECT id FROM queue WHERE prompt_id = 'completed'")["id"]
+    qm_db.write_query("UPDATE queue SET prompt = ? WHERE id = ?", (json.dumps(prompt), db_id))
+    outputs = {"node": {"images": [{"filename": "output.png", "subfolder": "", "type": "output"}]}}
+    qm_db.write_query("INSERT INTO meta (item_id, key, value) VALUES (?, 'outputs', ?)", (db_id, json.dumps(outputs)))
+    qm_db.write_query("INSERT INTO meta (item_id, key, value) VALUES (?, 'execution_time', '1.5')", (db_id,))
+
+    _, [item], info = filtered_queue.get_current_queue(
+        page_size=100, route="completed", filters=name_filter(""), return_meta=True, summary=True
+    )
+    assert info["total"] == 1
+    assert item == (1, "completed", None, {
+        "db_id": db_id,
+        "queue_manager": {"name": "", "workflow_id": "original"},
+        "outputs": outputs,
+        "total_files": 1,
+        "total_images": 1,
+        "total_videos": 0,
+        "execution_time": 1.5,
+    }, [])
+    assert filtered_queue.get_completed_job(str(db_id)) == prompt[:5]
+    assert filtered_queue.get_completed_job(str(db_id + 1)) is None
+    assert filtered_queue.get_completed_job("99999999999999999999") is None
+    _, [full_item] = filtered_queue.get_current_queue(page_size=100, route="completed")
+    assert full_item[2] == prompt[2]
+    assert full_item[3]["extra_pnginfo"] == prompt[3]["extra_pnginfo"]
+
+
 @pytest.mark.parametrize("route,status", [("queue", 0), ("archive", 3), ("completed", 2)])
 def test_exact_name_matches_across_workflows_and_pages(filtered_queue, route, status):
     name = "Dog_%'猫"

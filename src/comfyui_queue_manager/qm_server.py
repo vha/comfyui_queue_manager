@@ -51,7 +51,8 @@ class QM_Server:
 
             # pending items
             running, pending, info = self.queue.get_current_queue(
-                page, page_size, route=route, filters=filters, return_meta=True, order=order
+                page, page_size, route=route, filters=filters, return_meta=True, order=order,
+                summary=request.query.get("summary") == "1",
             )
 
             # Remove sensitive data
@@ -61,6 +62,13 @@ class QM_Server:
 
             # Return the archive object as JSON
             return web.json_response({"running": running, "pending": pending, "info": info})
+
+        @PromptServer.instance.routes.get(r"/queue_manager/completed/{db_id:\d+}")
+        async def get_completed_job(request):
+            item = self.queue.get_completed_job(request.match_info["db_id"])
+            if item is None:
+                return web.json_response({"error": "Completed job not found."}, status=404)
+            return web.json_response(item)
 
         @PromptServer.instance.routes.post("/queue_manager/reorder")
         async def reorder_items(request):

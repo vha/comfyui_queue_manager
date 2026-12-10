@@ -19,7 +19,7 @@ import Stack from "@mui/material/Stack";
 import Button from "@mui/material/Button";
 import {baseURL} from "./internals/config";
 import { useEffect, useState, useCallback, useMemo, useRef} from "react";
-import {apiCall} from "./internals/functions";
+import {apiCall, msgLoadWorkflow} from "./internals/functions";
 import useEvent from "react-use-event-hook";
 import {AppContext} from "./internals/app-context";
 import ThumbSlider from "./components/ThumbSlider";
@@ -31,7 +31,7 @@ import {MediaOutputs} from "./models/MediaOutputs";
 import {OrderedMap} from "./models/OrderedMap"
 import {useOptionsStore} from "./stores/optionsStore";
 import {useAppStore} from "./stores/appStore";
-import {MenuItem, Pagination, Select} from "@mui/material";
+import {MenuItem, Pagination, Select, Snackbar} from "@mui/material";
 import {LoaderSpinner} from "@/app/components/LoaderSpinner";
 import {getWorkflowFilter, withWorkflowFilter} from "./internals/workflowFilters.mjs";
 import {useSelectionStore} from "./stores/selectionStore";
@@ -56,6 +56,8 @@ export default function Home() {
   const [selectionBusy, setSelectionBusy] = useState(false);
   const [selectionError, setSelectionError] = useState("");
   const selectionBusyRef = useRef(false);
+  const [workflowLoadError, setWorkflowLoadError] = useState("");
+  const workflowLoadRef = useRef(null);
   const [appStatus, setAppStatus] = useState({
     loading: true,
     reloading: false,
@@ -209,7 +211,7 @@ export default function Home() {
     }
     if ((requestedRoute || route) === "completed") {
       const order = completedListOrder === "Oldest first" ? "asc" : "desc";
-      queryArgs += `${queryArgs ? '&' : '?'}order=${order}`;
+      queryArgs += `${queryArgs ? '&' : '?'}order=${order}&summary=1`;
     }
 
     setAppStatus((prev) => ({ ...prev, loading: true, error: null, reloading: reload }));
@@ -581,6 +583,26 @@ export default function Home() {
     }
   }, [setMode]);
 
+  const loadQueueWorkflow = useCallback(async (item) => {
+    workflowLoadRef.current?.abort();
+    const request = new AbortController();
+    workflowLoadRef.current = request;
+    setWorkflowLoadError("");
+
+    try {
+      if (item[2] == null) {
+        const response = await fetch(`${baseURL}queue_manager/completed/${item[3].db_id}`, {signal: request.signal});
+        if (response.status === 404) throw new Error("The completed job is no longer available.");
+        if (!response.ok) throw new Error("Could not load the workflow. Try again.");
+        item = await response.json();
+      }
+
+      if (!request.signal.aborted) msgLoadWorkflow(queueWorkflow(item), item[0]);
+    } catch (error) {
+      if (!request.signal.aborted) setWorkflowLoadError(error.message);
+    }
+  }, []);
+
   /**
    * Pack outputs and sent to gallery iframe
    */
@@ -597,7 +619,7 @@ export default function Home() {
           items.set(item[3].db_id, {
             dbID: item[3].db_id,
             promptID: item[1],
-            number: item[0],
+            item,
             workflow: queueWorkflow(item),
             outputs: outputs
           })
@@ -647,8 +669,8 @@ export default function Home() {
 
   const refreshQueueItems = useEvent(() => fetchQueueItems({...latestViewRef.current, preserveSelection: true}));
   const appContextValue = useMemo(() => {
-    return { onMediaItemClick, openSplash, fetchQueueItems, refreshQueueItems };
-  }, [onMediaItemClick, openSplash, fetchQueueItems, refreshQueueItems]);
+    return { onMediaItemClick, openSplash, fetchQueueItems, refreshQueueItems, loadQueueWorkflow };
+  }, [onMediaItemClick, openSplash, fetchQueueItems, refreshQueueItems, loadQueueWorkflow]);
 
   const closeSplash = useEvent(event => {
     setShowSplash(false);
@@ -1106,6 +1128,8 @@ export default function Home() {
         {showSplash &&
           <SplashScreen onClick={closeSplash}/>
         }
+        <Snackbar open={!!workflowLoadError} message={workflowLoadError} autoHideDuration={6000}
+                  onClose={() => setWorkflowLoadError("")} />
       </AppContext.Provider>
     </div>
   );

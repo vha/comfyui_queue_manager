@@ -18697,7 +18697,7 @@ function getSvgIconUtilityClass(slot) {
   return generateUtilityClass("MuiSvgIcon", slot);
 }
 generateUtilityClasses("MuiSvgIcon", ["root", "colorPrimary", "colorSecondary", "colorAction", "colorError", "colorDisabled", "fontSizeInherit", "fontSizeSmall", "fontSizeMedium", "fontSizeLarge"]);
-const useUtilityClasses$l = (ownerState) => {
+const useUtilityClasses$n = (ownerState) => {
   const {
     color: color2,
     fontSize,
@@ -18836,7 +18836,7 @@ const SvgIcon = /* @__PURE__ */ reactExports.forwardRef(function SvgIcon2(inProp
   if (!inheritViewBox) {
     more.viewBox = viewBox;
   }
-  const classes = useUtilityClasses$l(ownerState);
+  const classes = useUtilityClasses$n(ownerState);
   return /* @__PURE__ */ jsxRuntimeExports.jsxs(SvgIconRoot, {
     as: component,
     className: clsx(classes.root, className),
@@ -19493,11 +19493,13 @@ function LoaderSpinner() {
     }
   ) });
 }
-const MediaItem = reactExports.memo(function MediaItem2({ file, onClick, autoplay, className = "", controls = true, toggleable = false, title = "" }) {
+const MediaItem = reactExports.memo(function MediaItem2({ file, onClick, autoplay, lazy = false, className = "", controls = true, toggleable = false, title = "" }) {
   const { filename, subfolder } = file;
   const videoRef = reactExports.useRef(null);
   const ext = filename.split(".").pop().toLowerCase();
   const isVideo = ext === "mp4" || ext === "webm";
+  const [videoVisible, setVideoVisible] = reactExports.useState(() => typeof IntersectionObserver === "undefined");
+  const videoReady = !lazy || videoVisible;
   const src = `${baseURL}api/view?filename=${filename}&type=output&subfolder=${subfolder}`;
   function toggle() {
     if (!toggleable || !isVideo) return;
@@ -19511,7 +19513,18 @@ const MediaItem = reactExports.memo(function MediaItem2({ file, onClick, autopla
     }
   }
   reactExports.useEffect(() => {
-    if (!isVideo) return;
+    if (!isVideo || videoReady || !videoRef.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setVideoVisible(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "200px" });
+    observer.observe(videoRef.current);
+    return () => observer.disconnect();
+  }, [isVideo, videoReady]);
+  reactExports.useEffect(() => {
+    if (!isVideo || lazy) return;
     const el = videoRef.current;
     if (!el) return;
     el.load();
@@ -19520,7 +19533,7 @@ const MediaItem = reactExports.memo(function MediaItem2({ file, onClick, autopla
       if (p && typeof p.catch === "function") p.catch(() => {
       });
     }
-  }, [src, isVideo, autoplay]);
+  }, [src, isVideo, autoplay, lazy]);
   return /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: className + " media-item " + (isVideo ? "video" : "image"), title, onClick, children: ext === "mp4" || ext === "webm" ? /* @__PURE__ */ jsxRuntimeExports.jsx(jsxRuntimeExports.Fragment, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(
     "video",
     {
@@ -19531,14 +19544,18 @@ const MediaItem = reactExports.memo(function MediaItem2({ file, onClick, autopla
       muted: autoplay,
       loop: autoplay,
       onClick: toggle,
-      children: /* @__PURE__ */ jsxRuntimeExports.jsx("source", { src, type: `video/${ext}` })
+      preload: lazy ? "metadata" : void 0,
+      src: lazy && videoReady ? src : void 0,
+      children: !lazy && /* @__PURE__ */ jsxRuntimeExports.jsx("source", { src, type: `video/${ext}` })
     }
   ) }) : /* @__PURE__ */ jsxRuntimeExports.jsx(jsxRuntimeExports.Fragment, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(
     "img",
     {
       src,
       className: "comfy-image-main galleria-image",
-      alt: filename
+      alt: filename,
+      loading: lazy ? "lazy" : void 0,
+      decoding: lazy ? "async" : void 0
     }
   ) }) });
 });
@@ -19894,7 +19911,7 @@ const QueueItemRow = reactExports.memo(
     dragging,
     reorderAnchor
   }) {
-    const { onMediaItemClick, fetchQueueItems, refreshQueueItems } = reactExports.useContext(AppContext);
+    const { onMediaItemClick, fetchQueueItems, refreshQueueItems, loadQueueWorkflow } = reactExports.useContext(AppContext);
     const renaming = useSelectionStore((state) => !!state.rename);
     const dbId = item?.[3]?.db_id;
     const workflow = reactExports.useMemo(() => queueWorkflow(item), [item]);
@@ -19911,10 +19928,8 @@ const QueueItemRow = reactExports.memo(
       await apiCall(`api/${cancelRoute}`, { delete: [item[1]] });
     }, [mode, item]);
     const loadQueueItem = reactExports.useCallback(() => {
-      if (workflow) {
-        msgLoadWorkflow(workflow, item[0]);
-      }
-    }, [workflow, item]);
+      loadQueueWorkflow(item);
+    }, [loadQueueWorkflow, item]);
     const archiveQueueItem = reactExports.useCallback(async () => {
       await apiCall(`queue_manager/archive`, {
         archive: [dbId],
@@ -19976,6 +19991,7 @@ const QueueItemRow = reactExports.memo(
               MediaItem,
               {
                 file: mediaOutputs.cover,
+                lazy: true,
                 controls: false,
                 autoplay: false,
                 onClick: () => onMediaItemClick({ dbID: dbId, fileIndex: 0 }),
@@ -20100,6 +20116,7 @@ const QueueItemRow = reactExports.memo(
             MediaItem,
             {
               file,
+              lazy: true,
               autoplay: false,
               onClick: () => onMediaItemClick({ dbID: dbId, fileIndex }),
               title: "Open gallery"
@@ -21642,7 +21659,7 @@ function getButtonBaseUtilityClass(slot) {
   return generateUtilityClass("MuiButtonBase", slot);
 }
 const buttonBaseClasses = generateUtilityClasses("MuiButtonBase", ["root", "disabled", "focusVisible"]);
-const useUtilityClasses$k = (ownerState) => {
+const useUtilityClasses$m = (ownerState) => {
   const {
     disabled,
     focusVisible,
@@ -21859,7 +21876,7 @@ const ButtonBase = /* @__PURE__ */ reactExports.forwardRef(function ButtonBase2(
     tabIndex,
     focusVisible
   };
-  const classes = useUtilityClasses$k(ownerState);
+  const classes = useUtilityClasses$m(ownerState);
   return /* @__PURE__ */ jsxRuntimeExports.jsxs(ButtonBaseRoot, {
     as: ComponentProp,
     className: clsx(classes.root, className),
@@ -21953,7 +21970,7 @@ const rotateAnimation = typeof circularRotateKeyframe !== "string" ? css`
 const dashAnimation = typeof circularDashKeyframe !== "string" ? css`
         animation: ${circularDashKeyframe} 1.4s ease-in-out infinite;
       ` : null;
-const useUtilityClasses$j = (ownerState) => {
+const useUtilityClasses$l = (ownerState) => {
   const {
     classes,
     variant,
@@ -22087,7 +22104,7 @@ const CircularProgress = /* @__PURE__ */ reactExports.forwardRef(function Circul
     variant,
     enableTrackSlot
   };
-  const classes = useUtilityClasses$j(ownerState);
+  const classes = useUtilityClasses$l(ownerState);
   const circleStyle = {};
   const rootStyle = {};
   const rootProps = {};
@@ -22143,7 +22160,7 @@ function getButtonUtilityClass(slot) {
 const buttonClasses = generateUtilityClasses("MuiButton", ["root", "text", "textInherit", "textPrimary", "textSecondary", "textSuccess", "textError", "textInfo", "textWarning", "outlined", "outlinedInherit", "outlinedPrimary", "outlinedSecondary", "outlinedSuccess", "outlinedError", "outlinedInfo", "outlinedWarning", "contained", "containedInherit", "containedPrimary", "containedSecondary", "containedSuccess", "containedError", "containedInfo", "containedWarning", "disableElevation", "focusVisible", "disabled", "colorInherit", "colorPrimary", "colorSecondary", "colorSuccess", "colorError", "colorInfo", "colorWarning", "textSizeSmall", "textSizeMedium", "textSizeLarge", "outlinedSizeSmall", "outlinedSizeMedium", "outlinedSizeLarge", "containedSizeSmall", "containedSizeMedium", "containedSizeLarge", "sizeMedium", "sizeSmall", "sizeLarge", "fullWidth", "startIcon", "endIcon", "icon", "iconSizeSmall", "iconSizeMedium", "iconSizeLarge", "loading", "loadingWrapper", "loadingIconPlaceholder", "loadingIndicator", "loadingPositionCenter", "loadingPositionStart", "loadingPositionEnd"]);
 const ButtonGroupContext = /* @__PURE__ */ reactExports.createContext({});
 const ButtonGroupButtonContext = /* @__PURE__ */ reactExports.createContext(void 0);
-const useUtilityClasses$i = (ownerState) => {
+const useUtilityClasses$k = (ownerState) => {
   const {
     color: color2,
     disableElevation,
@@ -22643,7 +22660,7 @@ const Button = /* @__PURE__ */ reactExports.forwardRef(function Button2(inProps,
     type,
     variant
   };
-  const classes = useUtilityClasses$i(ownerState);
+  const classes = useUtilityClasses$k(ownerState);
   const startIcon = (startIconProp || loading && loadingPosition === "start") && /* @__PURE__ */ jsxRuntimeExports.jsx(ButtonStartIcon, {
     className: classes.startIcon,
     ownerState,
@@ -22884,7 +22901,7 @@ function getPaperUtilityClass(slot) {
   return generateUtilityClass("MuiPaper", slot);
 }
 generateUtilityClasses("MuiPaper", ["root", "rounded", "outlined", "elevation", "elevation0", "elevation1", "elevation2", "elevation3", "elevation4", "elevation5", "elevation6", "elevation7", "elevation8", "elevation9", "elevation10", "elevation11", "elevation12", "elevation13", "elevation14", "elevation15", "elevation16", "elevation17", "elevation18", "elevation19", "elevation20", "elevation21", "elevation22", "elevation23", "elevation24"]);
-const useUtilityClasses$h = (ownerState) => {
+const useUtilityClasses$j = (ownerState) => {
   const {
     square,
     elevation,
@@ -22956,7 +22973,7 @@ const Paper = /* @__PURE__ */ reactExports.forwardRef(function Paper2(inProps, r
     square,
     variant
   };
-  const classes = useUtilityClasses$h(ownerState);
+  const classes = useUtilityClasses$j(ownerState);
   return /* @__PURE__ */ jsxRuntimeExports.jsx(PaperRoot, {
     as: component,
     ownerState,
@@ -22981,7 +22998,7 @@ function getIconButtonUtilityClass(slot) {
   return generateUtilityClass("MuiIconButton", slot);
 }
 const iconButtonClasses = generateUtilityClasses("MuiIconButton", ["root", "disabled", "colorInherit", "colorPrimary", "colorSecondary", "colorError", "colorInfo", "colorSuccess", "colorWarning", "edgeStart", "edgeEnd", "sizeSmall", "sizeMedium", "sizeLarge", "loading", "loadingIndicator", "loadingWrapper"]);
-const useUtilityClasses$g = (ownerState) => {
+const useUtilityClasses$i = (ownerState) => {
   const {
     classes,
     disabled,
@@ -23166,7 +23183,7 @@ const IconButton = /* @__PURE__ */ reactExports.forwardRef(function IconButton2(
     loadingIndicator,
     size
   };
-  const classes = useUtilityClasses$g(ownerState);
+  const classes = useUtilityClasses$i(ownerState);
   return /* @__PURE__ */ jsxRuntimeExports.jsxs(IconButtonRoot, {
     id: loading ? loadingId : idProp,
     className: clsx(classes.root, className),
@@ -23475,7 +23492,7 @@ const inputOverridesResolver = (props, styles2) => {
   } = props;
   return [styles2.input, ownerState.size === "small" && styles2.inputSizeSmall, ownerState.multiline && styles2.inputMultiline, ownerState.type === "search" && styles2.inputTypeSearch, ownerState.startAdornment && styles2.inputAdornedStart, ownerState.endAdornment && styles2.inputAdornedEnd, ownerState.hiddenLabel && styles2.inputHiddenLabel];
 };
-const useUtilityClasses$f = (ownerState) => {
+const useUtilityClasses$h = (ownerState) => {
   const {
     classes,
     color: color2,
@@ -23861,7 +23878,7 @@ const InputBase = /* @__PURE__ */ reactExports.forwardRef(function InputBase2(in
     startAdornment,
     type
   };
-  const classes = useUtilityClasses$f(ownerState);
+  const classes = useUtilityClasses$h(ownerState);
   const Root = slots.root || components.Root || InputBaseRoot;
   const rootProps = slotProps.root || componentsProps.root || {};
   const Input3 = slots.input || components.Input || InputBaseInput;
@@ -24066,7 +24083,7 @@ function getBackdropUtilityClass(slot) {
   return generateUtilityClass("MuiBackdrop", slot);
 }
 generateUtilityClasses("MuiBackdrop", ["root", "invisible"]);
-const useUtilityClasses$e = (ownerState) => {
+const useUtilityClasses$g = (ownerState) => {
   const {
     classes,
     invisible
@@ -24129,7 +24146,7 @@ const Backdrop = /* @__PURE__ */ reactExports.forwardRef(function Backdrop2(inPr
     component,
     invisible
   };
-  const classes = useUtilityClasses$e(ownerState);
+  const classes = useUtilityClasses$g(ownerState);
   const backwardCompatibleSlots = {
     transition: TransitionComponentProp,
     root: components.Root,
@@ -24169,6 +24186,105 @@ const Backdrop = /* @__PURE__ */ reactExports.forwardRef(function Backdrop2(inPr
     })
   });
 });
+function mapEventPropToEvent(eventProp) {
+  return eventProp.substring(2).toLowerCase();
+}
+function clickedRootScrollbar(event, doc) {
+  return doc.documentElement.clientWidth < event.clientX || doc.documentElement.clientHeight < event.clientY;
+}
+function ClickAwayListener(props) {
+  const {
+    children,
+    disableReactTree = false,
+    mouseEvent = "onClick",
+    onClickAway,
+    touchEvent = "onTouchEnd"
+  } = props;
+  const movedRef = reactExports.useRef(false);
+  const nodeRef = reactExports.useRef(null);
+  const activatedRef = reactExports.useRef(false);
+  const syntheticEventRef = reactExports.useRef(false);
+  reactExports.useEffect(() => {
+    setTimeout(() => {
+      activatedRef.current = true;
+    }, 0);
+    return () => {
+      activatedRef.current = false;
+    };
+  }, []);
+  const handleRef = useForkRef(getReactElementRef(children), nodeRef);
+  const handleClickAway = useEventCallback((event) => {
+    const insideReactTree = syntheticEventRef.current;
+    syntheticEventRef.current = false;
+    const doc = ownerDocument(nodeRef.current);
+    if (!activatedRef.current || !nodeRef.current || "clientX" in event && clickedRootScrollbar(event, doc)) {
+      return;
+    }
+    if (movedRef.current) {
+      movedRef.current = false;
+      return;
+    }
+    let insideDOM;
+    if (event.composedPath) {
+      insideDOM = event.composedPath().includes(nodeRef.current);
+    } else {
+      insideDOM = !doc.documentElement.contains(
+        // @ts-expect-error returns `false` as intended when not dispatched from a Node
+        event.target
+      ) || nodeRef.current.contains(
+        // @ts-expect-error returns `false` as intended when not dispatched from a Node
+        event.target
+      );
+    }
+    if (!insideDOM && (disableReactTree || !insideReactTree)) {
+      onClickAway(event);
+    }
+  });
+  const createHandleSynthetic = (handlerName) => (event) => {
+    syntheticEventRef.current = true;
+    const childrenPropsHandler = children.props[handlerName];
+    if (childrenPropsHandler) {
+      childrenPropsHandler(event);
+    }
+  };
+  const childrenProps = {
+    ref: handleRef
+  };
+  if (touchEvent !== false) {
+    childrenProps[touchEvent] = createHandleSynthetic(touchEvent);
+  }
+  reactExports.useEffect(() => {
+    if (touchEvent !== false) {
+      const mappedTouchEvent = mapEventPropToEvent(touchEvent);
+      const doc = ownerDocument(nodeRef.current);
+      const handleTouchMove = () => {
+        movedRef.current = true;
+      };
+      doc.addEventListener(mappedTouchEvent, handleClickAway);
+      doc.addEventListener("touchmove", handleTouchMove);
+      return () => {
+        doc.removeEventListener(mappedTouchEvent, handleClickAway);
+        doc.removeEventListener("touchmove", handleTouchMove);
+      };
+    }
+    return void 0;
+  }, [handleClickAway, touchEvent]);
+  if (mouseEvent !== false) {
+    childrenProps[mouseEvent] = createHandleSynthetic(mouseEvent);
+  }
+  reactExports.useEffect(() => {
+    if (mouseEvent !== false) {
+      const mappedMouseEvent = mapEventPropToEvent(mouseEvent);
+      const doc = ownerDocument(nodeRef.current);
+      doc.addEventListener(mappedMouseEvent, handleClickAway);
+      return () => {
+        doc.removeEventListener(mappedMouseEvent, handleClickAway);
+      };
+    }
+    return void 0;
+  }, [handleClickAway, mouseEvent]);
+  return /* @__PURE__ */ reactExports.cloneElement(children, childrenProps);
+}
 function getScrollbarSize(win = window) {
   const documentWidth = win.document.documentElement.clientWidth;
   return win.innerWidth - documentWidth;
@@ -24740,7 +24856,7 @@ function getModalUtilityClass(slot) {
   return generateUtilityClass("MuiModal", slot);
 }
 generateUtilityClasses("MuiModal", ["root", "hidden", "backdrop"]);
-const useUtilityClasses$d = (ownerState) => {
+const useUtilityClasses$f = (ownerState) => {
   const {
     open,
     exited,
@@ -24847,7 +24963,7 @@ const Modal = /* @__PURE__ */ reactExports.forwardRef(function Modal2(inProps, r
     ...propsWithDefaults,
     exited
   };
-  const classes = useUtilityClasses$d(ownerState);
+  const classes = useUtilityClasses$f(ownerState);
   const childProps = {};
   if (children.props.tabIndex === void 0) {
     childProps.tabIndex = "-1";
@@ -24925,7 +25041,7 @@ const Modal = /* @__PURE__ */ reactExports.forwardRef(function Modal2(inProps, r
   });
 });
 const dividerClasses = generateUtilityClasses("MuiDivider", ["root", "absolute", "fullWidth", "inset", "middle", "flexItem", "light", "vertical", "withChildren", "withChildrenVertical", "textAlignRight", "textAlignLeft", "wrapper", "wrapperVertical"]);
-const useUtilityClasses$c = (ownerState) => {
+const useUtilityClasses$e = (ownerState) => {
   const {
     classes,
     disableUnderline,
@@ -25204,7 +25320,7 @@ const FilledInput = /* @__PURE__ */ reactExports.forwardRef(function FilledInput
     multiline,
     type
   };
-  const classes = useUtilityClasses$c(props);
+  const classes = useUtilityClasses$e(props);
   const filledInputComponentsProps = {
     root: {
       ownerState
@@ -25392,7 +25508,7 @@ const Grow = /* @__PURE__ */ reactExports.forwardRef(function Grow2(props, ref) 
 if (Grow) {
   Grow.muiSupportAuto = true;
 }
-const useUtilityClasses$b = (ownerState) => {
+const useUtilityClasses$d = (ownerState) => {
   const {
     classes,
     disableUnderline
@@ -25525,7 +25641,7 @@ const Input = /* @__PURE__ */ reactExports.forwardRef(function Input2(inProps, r
     type = "text",
     ...other
   } = props;
-  const classes = useUtilityClasses$b(props);
+  const classes = useUtilityClasses$d(props);
   const ownerState = {
     disableUnderline
   };
@@ -25558,7 +25674,7 @@ function getListUtilityClass(slot) {
   return generateUtilityClass("MuiList", slot);
 }
 generateUtilityClasses("MuiList", ["root", "padding", "dense", "subheader"]);
-const useUtilityClasses$a = (ownerState) => {
+const useUtilityClasses$c = (ownerState) => {
   const {
     classes,
     disablePadding,
@@ -25624,7 +25740,7 @@ const List = /* @__PURE__ */ reactExports.forwardRef(function List2(inProps, ref
     dense,
     disablePadding
   };
-  const classes = useUtilityClasses$a(ownerState);
+  const classes = useUtilityClasses$c(ownerState);
   return /* @__PURE__ */ jsxRuntimeExports.jsx(ListContext.Provider, {
     value: context,
     children: /* @__PURE__ */ jsxRuntimeExports.jsxs(ListRoot, {
@@ -25864,7 +25980,7 @@ function getTransformOriginValue(transformOrigin) {
 function resolveAnchorEl(anchorEl) {
   return typeof anchorEl === "function" ? anchorEl() : anchorEl;
 }
-const useUtilityClasses$9 = (ownerState) => {
+const useUtilityClasses$b = (ownerState) => {
   const {
     classes
   } = ownerState;
@@ -25942,7 +26058,7 @@ const Popover = /* @__PURE__ */ reactExports.forwardRef(function Popover2(inProp
     transitionDuration: transitionDurationProp,
     TransitionProps
   };
-  const classes = useUtilityClasses$9(ownerState);
+  const classes = useUtilityClasses$b(ownerState);
   const getAnchorOffset = reactExports.useCallback(() => {
     if (anchorReference === "anchorPosition") {
       return anchorPosition;
@@ -26164,7 +26280,7 @@ const LTR_ORIGIN = {
   vertical: "top",
   horizontal: "left"
 };
-const useUtilityClasses$8 = (ownerState) => {
+const useUtilityClasses$a = (ownerState) => {
   const {
     classes
   } = ownerState;
@@ -26235,7 +26351,7 @@ const Menu = /* @__PURE__ */ reactExports.forwardRef(function Menu2(inProps, ref
     TransitionProps,
     variant
   };
-  const classes = useUtilityClasses$8(ownerState);
+  const classes = useUtilityClasses$a(ownerState);
   const autoFocusItem = autoFocus && !disableAutoFocusItem && open;
   const menuListActionsRef = reactExports.useRef(null);
   const handleEntering = (element, isAppearing) => {
@@ -26360,7 +26476,7 @@ const overridesResolver$1 = (props, styles2) => {
   } = props;
   return [styles2.root, ownerState.dense && styles2.dense, ownerState.divider && styles2.divider, !ownerState.disableGutters && styles2.gutters];
 };
-const useUtilityClasses$7 = (ownerState) => {
+const useUtilityClasses$9 = (ownerState) => {
   const {
     disabled,
     dense,
@@ -26518,7 +26634,7 @@ const MenuItem = /* @__PURE__ */ reactExports.forwardRef(function MenuItem2(inPr
     divider,
     disableGutters
   };
-  const classes = useUtilityClasses$7(props);
+  const classes = useUtilityClasses$9(props);
   const handleRef = useForkRef(menuItemRef, ref);
   let tabIndex;
   if (!props.disabled) {
@@ -26543,7 +26659,7 @@ function getNativeSelectUtilityClasses(slot) {
   return generateUtilityClass("MuiNativeSelect", slot);
 }
 const nativeSelectClasses = generateUtilityClasses("MuiNativeSelect", ["root", "select", "multiple", "filled", "outlined", "standard", "disabled", "icon", "iconOpen", "iconFilled", "iconOutlined", "iconStandard", "nativeInput", "error"]);
-const useUtilityClasses$6 = (ownerState) => {
+const useUtilityClasses$8 = (ownerState) => {
   const {
     classes,
     variant,
@@ -26702,7 +26818,7 @@ const NativeSelectInput = /* @__PURE__ */ reactExports.forwardRef(function Nativ
     variant,
     error
   };
-  const classes = useUtilityClasses$6(ownerState);
+  const classes = useUtilityClasses$8(ownerState);
   return /* @__PURE__ */ jsxRuntimeExports.jsxs(reactExports.Fragment, {
     children: [/* @__PURE__ */ jsxRuntimeExports.jsx(NativeSelectSelect, {
       ownerState,
@@ -26837,7 +26953,7 @@ function NotchedOutline(props) {
     })
   });
 }
-const useUtilityClasses$5 = (ownerState) => {
+const useUtilityClasses$7 = (ownerState) => {
   const {
     classes
   } = ownerState;
@@ -27015,7 +27131,7 @@ const OutlinedInput = /* @__PURE__ */ reactExports.forwardRef(function OutlinedI
     type = "text",
     ...other
   } = props;
-  const classes = useUtilityClasses$5(props);
+  const classes = useUtilityClasses$7(props);
   const muiFormControl = useFormControl();
   const fcs = formControlState({
     props,
@@ -27214,7 +27330,7 @@ const overridesResolver = (props, styles2) => {
   } = props;
   return [styles2.root, styles2[ownerState.variant], styles2[`size${capitalize(ownerState.size)}`], ownerState.variant === "text" && styles2[`text${capitalize(ownerState.color)}`], ownerState.variant === "outlined" && styles2[`outlined${capitalize(ownerState.color)}`], ownerState.shape === "rounded" && styles2.rounded, ownerState.type === "page" && styles2.page, (ownerState.type === "start-ellipsis" || ownerState.type === "end-ellipsis") && styles2.ellipsis, (ownerState.type === "previous" || ownerState.type === "next") && styles2.previousNext, (ownerState.type === "first" || ownerState.type === "last") && styles2.firstLast];
 };
-const useUtilityClasses$4 = (ownerState) => {
+const useUtilityClasses$6 = (ownerState) => {
   const {
     classes,
     color: color2,
@@ -27487,7 +27603,7 @@ const PaginationItem = /* @__PURE__ */ reactExports.forwardRef(function Paginati
     variant
   };
   const isRtl = useRtl();
-  const classes = useUtilityClasses$4(ownerState);
+  const classes = useUtilityClasses$6(ownerState);
   const externalForwardedProps = {
     slots: {
       previous: slots.previous ?? components.previous,
@@ -27554,7 +27670,7 @@ const PaginationItem = /* @__PURE__ */ reactExports.forwardRef(function Paginati
     }) : null]
   });
 });
-const useUtilityClasses$3 = (ownerState) => {
+const useUtilityClasses$5 = (ownerState) => {
   const {
     classes,
     variant
@@ -27644,7 +27760,7 @@ const Pagination = /* @__PURE__ */ reactExports.forwardRef(function Pagination2(
     size,
     variant
   };
-  const classes = useUtilityClasses$3(ownerState);
+  const classes = useUtilityClasses$5(ownerState);
   return /* @__PURE__ */ jsxRuntimeExports.jsx(PaginationRoot, {
     "aria-label": "pagination navigation",
     className: clsx(classes.root, className),
@@ -27750,7 +27866,7 @@ function areEqualValues(a, b) {
 function isEmpty(display) {
   return display == null || typeof display === "string" && !display.trim();
 }
-const useUtilityClasses$2 = (ownerState) => {
+const useUtilityClasses$4 = (ownerState) => {
   const {
     classes,
     variant,
@@ -28058,7 +28174,7 @@ const SelectInput = /* @__PURE__ */ reactExports.forwardRef(function SelectInput
     open,
     error
   };
-  const classes = useUtilityClasses$2(ownerState);
+  const classes = useUtilityClasses$4(ownerState);
   const paperProps = {
     ...MenuProps.PaperProps,
     ...typeof MenuProps.slotProps?.paper === "function" ? MenuProps.slotProps.paper(ownerState) : MenuProps.slotProps?.paper
@@ -28153,7 +28269,7 @@ const SelectInput = /* @__PURE__ */ reactExports.forwardRef(function SelectInput
     })]
   });
 });
-const useUtilityClasses$1 = (ownerState) => {
+const useUtilityClasses$3 = (ownerState) => {
   const {
     classes
   } = ownerState;
@@ -28216,7 +28332,7 @@ const Select = /* @__PURE__ */ reactExports.forwardRef(function Select2(inProps,
     variant,
     classes: classesProp
   };
-  const classes = useUtilityClasses$1(ownerState);
+  const classes = useUtilityClasses$3(ownerState);
   const {
     root,
     ...restOfClasses
@@ -29437,7 +29553,7 @@ const SliderMarkLabel = styled("span", {
     }
   }]
 })));
-const useUtilityClasses = (ownerState) => {
+const useUtilityClasses$2 = (ownerState) => {
   const {
     disabled,
     dragging,
@@ -29550,7 +29666,7 @@ const Slider = /* @__PURE__ */ reactExports.forwardRef(function Slider2(inputPro
   ownerState.marked = marks.length > 0 && marks.some((mark) => mark.label);
   ownerState.dragging = dragging;
   ownerState.focusedThumbIndex = focusedThumbIndex;
-  const classes = useUtilityClasses(ownerState);
+  const classes = useUtilityClasses$2(ownerState);
   const RootSlot = slots?.root ?? components.Root ?? SliderRoot;
   const RailSlot = slots?.rail ?? components.Rail ?? SliderRail;
   const TrackSlot = slots?.track ?? components.Track ?? SliderTrack;
@@ -29723,6 +29839,447 @@ const Slider = /* @__PURE__ */ reactExports.forwardRef(function Slider2(inputPro
     })]
   });
 });
+function useSnackbar(parameters = {}) {
+  const {
+    autoHideDuration = null,
+    disableWindowBlurListener = false,
+    onClose,
+    open,
+    resumeHideDuration
+  } = parameters;
+  const timerAutoHide = useTimeout();
+  reactExports.useEffect(() => {
+    if (!open) {
+      return void 0;
+    }
+    function handleKeyDown(nativeEvent) {
+      if (!nativeEvent.defaultPrevented) {
+        if (nativeEvent.key === "Escape") {
+          onClose?.(nativeEvent, "escapeKeyDown");
+        }
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open, onClose]);
+  const handleClose = useEventCallback((event, reason) => {
+    onClose?.(event, reason);
+  });
+  const setAutoHideTimer = useEventCallback((autoHideDurationParam) => {
+    if (!onClose || autoHideDurationParam == null) {
+      return;
+    }
+    timerAutoHide.start(autoHideDurationParam, () => {
+      handleClose(null, "timeout");
+    });
+  });
+  reactExports.useEffect(() => {
+    if (open) {
+      setAutoHideTimer(autoHideDuration);
+    }
+    return timerAutoHide.clear;
+  }, [open, autoHideDuration, setAutoHideTimer, timerAutoHide]);
+  const handleClickAway = (event) => {
+    onClose?.(event, "clickaway");
+  };
+  const handlePause = timerAutoHide.clear;
+  const handleResume = reactExports.useCallback(() => {
+    if (autoHideDuration != null) {
+      setAutoHideTimer(resumeHideDuration != null ? resumeHideDuration : autoHideDuration * 0.5);
+    }
+  }, [autoHideDuration, resumeHideDuration, setAutoHideTimer]);
+  const createHandleBlur = (otherHandlers) => (event) => {
+    const onBlurCallback = otherHandlers.onBlur;
+    onBlurCallback?.(event);
+    handleResume();
+  };
+  const createHandleFocus = (otherHandlers) => (event) => {
+    const onFocusCallback = otherHandlers.onFocus;
+    onFocusCallback?.(event);
+    handlePause();
+  };
+  const createMouseEnter = (otherHandlers) => (event) => {
+    const onMouseEnterCallback = otherHandlers.onMouseEnter;
+    onMouseEnterCallback?.(event);
+    handlePause();
+  };
+  const createMouseLeave = (otherHandlers) => (event) => {
+    const onMouseLeaveCallback = otherHandlers.onMouseLeave;
+    onMouseLeaveCallback?.(event);
+    handleResume();
+  };
+  reactExports.useEffect(() => {
+    if (!disableWindowBlurListener && open) {
+      window.addEventListener("focus", handleResume);
+      window.addEventListener("blur", handlePause);
+      return () => {
+        window.removeEventListener("focus", handleResume);
+        window.removeEventListener("blur", handlePause);
+      };
+    }
+    return void 0;
+  }, [disableWindowBlurListener, open, handleResume, handlePause]);
+  const getRootProps = (externalProps = {}) => {
+    const externalEventHandlers = {
+      ...extractEventHandlers(parameters),
+      ...extractEventHandlers(externalProps)
+    };
+    return {
+      // ClickAwayListener adds an `onClick` prop which results in the alert not being announced.
+      // See https://github.com/mui/material-ui/issues/29080
+      role: "presentation",
+      ...externalProps,
+      ...externalEventHandlers,
+      onBlur: createHandleBlur(externalEventHandlers),
+      onFocus: createHandleFocus(externalEventHandlers),
+      onMouseEnter: createMouseEnter(externalEventHandlers),
+      onMouseLeave: createMouseLeave(externalEventHandlers)
+    };
+  };
+  return {
+    getRootProps,
+    onClickAway: handleClickAway
+  };
+}
+function getSnackbarContentUtilityClass(slot) {
+  return generateUtilityClass("MuiSnackbarContent", slot);
+}
+generateUtilityClasses("MuiSnackbarContent", ["root", "message", "action"]);
+const useUtilityClasses$1 = (ownerState) => {
+  const {
+    classes
+  } = ownerState;
+  const slots = {
+    root: ["root"],
+    action: ["action"],
+    message: ["message"]
+  };
+  return composeClasses(slots, getSnackbarContentUtilityClass, classes);
+};
+const SnackbarContentRoot = styled(Paper, {
+  name: "MuiSnackbarContent",
+  slot: "Root"
+})(memoTheme(({
+  theme: theme2
+}) => {
+  const emphasis = theme2.palette.mode === "light" ? 0.8 : 0.98;
+  return {
+    ...theme2.typography.body2,
+    color: theme2.vars ? theme2.vars.palette.SnackbarContent.color : theme2.palette.getContrastText(emphasize(theme2.palette.background.default, emphasis)),
+    backgroundColor: theme2.vars ? theme2.vars.palette.SnackbarContent.bg : emphasize(theme2.palette.background.default, emphasis),
+    display: "flex",
+    alignItems: "center",
+    flexWrap: "wrap",
+    padding: "6px 16px",
+    flexGrow: 1,
+    [theme2.breakpoints.up("sm")]: {
+      flexGrow: "initial",
+      minWidth: 288
+    }
+  };
+}));
+const SnackbarContentMessage = styled("div", {
+  name: "MuiSnackbarContent",
+  slot: "Message"
+})({
+  padding: "8px 0"
+});
+const SnackbarContentAction = styled("div", {
+  name: "MuiSnackbarContent",
+  slot: "Action"
+})({
+  display: "flex",
+  alignItems: "center",
+  marginLeft: "auto",
+  paddingLeft: 16,
+  marginRight: -8
+});
+const SnackbarContent = /* @__PURE__ */ reactExports.forwardRef(function SnackbarContent2(inProps, ref) {
+  const props = useDefaultProps({
+    props: inProps,
+    name: "MuiSnackbarContent"
+  });
+  const {
+    action,
+    className,
+    message,
+    role = "alert",
+    ...other
+  } = props;
+  const ownerState = props;
+  const classes = useUtilityClasses$1(ownerState);
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs(SnackbarContentRoot, {
+    role,
+    elevation: 6,
+    className: clsx(classes.root, className),
+    ownerState,
+    ref,
+    ...other,
+    children: [/* @__PURE__ */ jsxRuntimeExports.jsx(SnackbarContentMessage, {
+      className: classes.message,
+      ownerState,
+      children: message
+    }), action ? /* @__PURE__ */ jsxRuntimeExports.jsx(SnackbarContentAction, {
+      className: classes.action,
+      ownerState,
+      children: action
+    }) : null]
+  });
+});
+function getSnackbarUtilityClass(slot) {
+  return generateUtilityClass("MuiSnackbar", slot);
+}
+generateUtilityClasses("MuiSnackbar", ["root", "anchorOriginTopCenter", "anchorOriginBottomCenter", "anchorOriginTopRight", "anchorOriginBottomRight", "anchorOriginTopLeft", "anchorOriginBottomLeft"]);
+const useUtilityClasses = (ownerState) => {
+  const {
+    classes,
+    anchorOrigin
+  } = ownerState;
+  const slots = {
+    root: ["root", `anchorOrigin${capitalize(anchorOrigin.vertical)}${capitalize(anchorOrigin.horizontal)}`]
+  };
+  return composeClasses(slots, getSnackbarUtilityClass, classes);
+};
+const SnackbarRoot = styled("div", {
+  name: "MuiSnackbar",
+  slot: "Root",
+  overridesResolver: (props, styles2) => {
+    const {
+      ownerState
+    } = props;
+    return [styles2.root, styles2[`anchorOrigin${capitalize(ownerState.anchorOrigin.vertical)}${capitalize(ownerState.anchorOrigin.horizontal)}`]];
+  }
+})(memoTheme(({
+  theme: theme2
+}) => ({
+  zIndex: (theme2.vars || theme2).zIndex.snackbar,
+  position: "fixed",
+  display: "flex",
+  left: 8,
+  right: 8,
+  justifyContent: "center",
+  alignItems: "center",
+  variants: [{
+    props: ({
+      ownerState
+    }) => ownerState.anchorOrigin.vertical === "top",
+    style: {
+      top: 8,
+      [theme2.breakpoints.up("sm")]: {
+        top: 24
+      }
+    }
+  }, {
+    props: ({
+      ownerState
+    }) => ownerState.anchorOrigin.vertical !== "top",
+    style: {
+      bottom: 8,
+      [theme2.breakpoints.up("sm")]: {
+        bottom: 24
+      }
+    }
+  }, {
+    props: ({
+      ownerState
+    }) => ownerState.anchorOrigin.horizontal === "left",
+    style: {
+      justifyContent: "flex-start",
+      [theme2.breakpoints.up("sm")]: {
+        left: 24,
+        right: "auto"
+      }
+    }
+  }, {
+    props: ({
+      ownerState
+    }) => ownerState.anchorOrigin.horizontal === "right",
+    style: {
+      justifyContent: "flex-end",
+      [theme2.breakpoints.up("sm")]: {
+        right: 24,
+        left: "auto"
+      }
+    }
+  }, {
+    props: ({
+      ownerState
+    }) => ownerState.anchorOrigin.horizontal === "center",
+    style: {
+      [theme2.breakpoints.up("sm")]: {
+        left: "50%",
+        right: "auto",
+        transform: "translateX(-50%)"
+      }
+    }
+  }]
+})));
+const Snackbar = /* @__PURE__ */ reactExports.forwardRef(function Snackbar2(inProps, ref) {
+  const props = useDefaultProps({
+    props: inProps,
+    name: "MuiSnackbar"
+  });
+  const theme2 = useTheme();
+  const defaultTransitionDuration = {
+    enter: theme2.transitions.duration.enteringScreen,
+    exit: theme2.transitions.duration.leavingScreen
+  };
+  const {
+    action,
+    anchorOrigin: {
+      vertical,
+      horizontal
+    } = {
+      vertical: "bottom",
+      horizontal: "left"
+    },
+    autoHideDuration = null,
+    children,
+    className,
+    ClickAwayListenerProps: ClickAwayListenerPropsProp,
+    ContentProps: ContentPropsProp,
+    disableWindowBlurListener = false,
+    message,
+    onBlur,
+    onClose,
+    onFocus,
+    onMouseEnter,
+    onMouseLeave,
+    open,
+    resumeHideDuration,
+    slots = {},
+    slotProps = {},
+    TransitionComponent: TransitionComponentProp,
+    transitionDuration = defaultTransitionDuration,
+    TransitionProps: {
+      onEnter,
+      onExited,
+      ...TransitionPropsProp
+    } = {},
+    ...other
+  } = props;
+  const ownerState = {
+    ...props,
+    anchorOrigin: {
+      vertical,
+      horizontal
+    },
+    autoHideDuration,
+    disableWindowBlurListener,
+    TransitionComponent: TransitionComponentProp,
+    transitionDuration
+  };
+  const classes = useUtilityClasses(ownerState);
+  const {
+    getRootProps,
+    onClickAway
+  } = useSnackbar(ownerState);
+  const [exited, setExited] = reactExports.useState(true);
+  const handleExited = (node2) => {
+    setExited(true);
+    if (onExited) {
+      onExited(node2);
+    }
+  };
+  const handleEnter = (node2, isAppearing) => {
+    setExited(false);
+    if (onEnter) {
+      onEnter(node2, isAppearing);
+    }
+  };
+  const externalForwardedProps = {
+    slots: {
+      transition: TransitionComponentProp,
+      ...slots
+    },
+    slotProps: {
+      content: ContentPropsProp,
+      clickAwayListener: ClickAwayListenerPropsProp,
+      transition: TransitionPropsProp,
+      ...slotProps
+    }
+  };
+  const [Root, rootProps] = useSlot("root", {
+    ref,
+    className: [classes.root, className],
+    elementType: SnackbarRoot,
+    getSlotProps: getRootProps,
+    externalForwardedProps: {
+      ...externalForwardedProps,
+      ...other
+    },
+    ownerState
+  });
+  const [ClickAwaySlot, {
+    ownerState: clickAwayOwnerStateProp,
+    ...clickAwayListenerProps
+  }] = useSlot("clickAwayListener", {
+    elementType: ClickAwayListener,
+    externalForwardedProps,
+    getSlotProps: (handlers) => ({
+      onClickAway: (...params) => {
+        const event = params[0];
+        handlers.onClickAway?.(...params);
+        if (event?.defaultMuiPrevented) {
+          return;
+        }
+        onClickAway(...params);
+      }
+    }),
+    ownerState
+  });
+  const [ContentSlot, contentSlotProps] = useSlot("content", {
+    elementType: SnackbarContent,
+    shouldForwardComponentProp: true,
+    externalForwardedProps,
+    additionalProps: {
+      message,
+      action
+    },
+    ownerState
+  });
+  const [TransitionSlot, transitionProps] = useSlot("transition", {
+    elementType: Grow,
+    externalForwardedProps,
+    getSlotProps: (handlers) => ({
+      onEnter: (...params) => {
+        handlers.onEnter?.(...params);
+        handleEnter(...params);
+      },
+      onExited: (...params) => {
+        handlers.onExited?.(...params);
+        handleExited(...params);
+      }
+    }),
+    additionalProps: {
+      appear: true,
+      in: open,
+      timeout: transitionDuration,
+      direction: vertical === "top" ? "down" : "up"
+    },
+    ownerState
+  });
+  if (!open && exited) {
+    return null;
+  }
+  return /* @__PURE__ */ jsxRuntimeExports.jsx(ClickAwaySlot, {
+    ...clickAwayListenerProps,
+    ...slots.clickAwayListener && {
+      ownerState: clickAwayOwnerStateProp
+    },
+    children: /* @__PURE__ */ jsxRuntimeExports.jsx(Root, {
+      ...rootProps,
+      children: /* @__PURE__ */ jsxRuntimeExports.jsx(TransitionSlot, {
+        ...transitionProps,
+        children: children || /* @__PURE__ */ jsxRuntimeExports.jsx(ContentSlot, {
+          ...contentSlotProps
+        })
+      })
+    })
+  });
+});
 function ThumbSlider({ onChange, onChangeCommitted, value, min, max, step = 10 }) {
   const [val, setVal] = reactExports.useState(value);
   function onValueChange(e, newValue) {
@@ -29890,6 +30447,7 @@ class OrderedMap {
   }
 }
 function Gallery({ items, activeItem }) {
+  const { loadQueueWorkflow } = reactExports.useContext(AppContext);
   const [galleryItems, setGalleryItems] = reactExports.useState(null);
   const [mediaItem, setMediaItem] = reactExports.useState(null);
   const [uiState, setUiState] = reactExports.useState({
@@ -30002,8 +30560,8 @@ function Gallery({ items, activeItem }) {
       }));
     }
   });
-  const loadWorkflow = useEvent((event) => {
-    msgLoadWorkflow(mediaItem.queueItem.workflow, mediaItem.queueItem.number);
+  const loadWorkflow = useEvent(() => {
+    loadQueueWorkflow(mediaItem.queueItem.item);
   });
   const loadImage = useEvent(async (event) => {
     const fileURL = baseURL + `api/view?filename=${mediaItem.file.filename}&type=output&subfolder=${mediaItem.file.subfolder}`;
@@ -30348,7 +30906,7 @@ function SplashScreen({ onClick }) {
       /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { children: "Bugfixes" }),
       /* @__PURE__ */ jsxRuntimeExports.jsxs("ul", { className: "list-disc pl-5 space-y-1", children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx("li", { children: "Fixed empty image or GIF output lists crashing job completion and stopping further prompt execution." }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx("li", { children: "Restored Pause/Resume and Clear pending buttons on ComfyUI 0.41 through its compatibility menu API." })
+        /* @__PURE__ */ jsxRuntimeExports.jsx("li", { children: "Restored Pause/Resume and Clear pending buttons on ComfyUI 0.41 after the toolbar refactor." })
       ] }),
       /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx("br", {}),
@@ -30391,6 +30949,8 @@ function Home() {
   const [selectionBusy, setSelectionBusy] = reactExports.useState(false);
   const [selectionError, setSelectionError] = reactExports.useState("");
   const selectionBusyRef = reactExports.useRef(false);
+  const [workflowLoadError, setWorkflowLoadError] = reactExports.useState("");
+  const workflowLoadRef = reactExports.useRef(null);
   const [appStatus, setAppStatus] = reactExports.useState({
     loading: true,
     reloading: false,
@@ -30508,7 +31068,7 @@ function Home() {
     }
     if ((requestedRoute || route) === "completed") {
       const order = completedListOrder === "Oldest first" ? "asc" : "desc";
-      queryArgs += `${queryArgs ? "&" : "?"}order=${order}`;
+      queryArgs += `${queryArgs ? "&" : "?"}order=${order}&summary=1`;
     }
     setAppStatus((prev2) => ({ ...prev2, loading: true, error: null, reloading: reload }));
     try {
@@ -30815,6 +31375,23 @@ function Home() {
       document.body.classList.add("gallery-open");
     }
   }, [setMode]);
+  const loadQueueWorkflow = reactExports.useCallback(async (item) => {
+    workflowLoadRef.current?.abort();
+    const request = new AbortController();
+    workflowLoadRef.current = request;
+    setWorkflowLoadError("");
+    try {
+      if (item[2] == null) {
+        const response = await fetch(`${baseURL}queue_manager/completed/${item[3].db_id}`, { signal: request.signal });
+        if (response.status === 404) throw new Error("The completed job is no longer available.");
+        if (!response.ok) throw new Error("Could not load the workflow. Try again.");
+        item = await response.json();
+      }
+      if (!request.signal.aborted) msgLoadWorkflow(queueWorkflow(item), item[0]);
+    } catch (error) {
+      if (!request.signal.aborted) setWorkflowLoadError(error.message);
+    }
+  }, []);
   const onMediaItemClick = reactExports.useCallback((mediaItem) => {
     let items = new OrderedMap();
     appStatus.queue.pending.map((item, index) => {
@@ -30824,7 +31401,7 @@ function Home() {
           items.set(item[3].db_id, {
             dbID: item[3].db_id,
             promptID: item[1],
-            number: item[0],
+            item,
             workflow: queueWorkflow(item),
             outputs
           });
@@ -30863,8 +31440,8 @@ function Home() {
   });
   const refreshQueueItems = useEvent(() => fetchQueueItems({ ...latestViewRef.current, preserveSelection: true }));
   const appContextValue = reactExports.useMemo(() => {
-    return { onMediaItemClick, openSplash, fetchQueueItems, refreshQueueItems };
-  }, [onMediaItemClick, openSplash, fetchQueueItems, refreshQueueItems]);
+    return { onMediaItemClick, openSplash, fetchQueueItems, refreshQueueItems, loadQueueWorkflow };
+  }, [onMediaItemClick, openSplash, fetchQueueItems, refreshQueueItems, loadQueueWorkflow]);
   const closeSplash = useEvent((event) => {
     setShowSplash(false);
     if (!options.splash_screen || options.splash_screen !== options.__version__) {
@@ -31381,7 +31958,16 @@ function Home() {
         ] }) })
       ] }),
       mode === "gallery" && galleryData && /* @__PURE__ */ jsxRuntimeExports.jsx(Gallery, { items: galleryData.items, activeItem: galleryData.activeItem }),
-      showSplash && /* @__PURE__ */ jsxRuntimeExports.jsx(SplashScreen, { onClick: closeSplash })
+      showSplash && /* @__PURE__ */ jsxRuntimeExports.jsx(SplashScreen, { onClick: closeSplash }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(
+        Snackbar,
+        {
+          open: !!workflowLoadError,
+          message: workflowLoadError,
+          autoHideDuration: 6e3,
+          onClose: () => setWorkflowLoadError("")
+        }
+      )
     ] })
   ] });
 }

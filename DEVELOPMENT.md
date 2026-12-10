@@ -27,6 +27,8 @@ npm --prefix src/gui run build
 
 For live testing, put or symlink the checkout in ComfyUI's `custom_nodes` directory under the name `comfyui_queue_manager`. The browser asset paths use that name. Keep one installed copy. Start ComfyUI with its own Python environment and open Queue Manager.
 
+Set `COMFYUI_QUEUE_DB_PATH` to an absolute database path in each ComfyUI launch environment that needs a private queue. Queue Manager creates the file and its parent directory on startup. The default is `data/qm-queue.db` inside the extension checkout.
+
 ## Where things live
 
 | Path | Purpose |

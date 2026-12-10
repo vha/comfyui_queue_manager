@@ -2,7 +2,7 @@
 "use client";
 
 import React, { memo, useCallback, useContext, useMemo } from "react";
-import { apiCall, msgLoadWorkflow } from "../internals/functions";
+import { apiCall } from "../internals/functions";
 import { AppContext } from "../internals/app-context";
 import { MediaItem } from "../components/MediaItem";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
@@ -35,7 +35,7 @@ export const QueueItemRow = memo(
     dragging,
     reorderAnchor,
   }) {
-    const { onMediaItemClick, fetchQueueItems, refreshQueueItems } = useContext(AppContext);
+    const { onMediaItemClick, fetchQueueItems, refreshQueueItems, loadQueueWorkflow } = useContext(AppContext);
 
     const renaming = useSelectionStore((state) => !!state.rename);
     const dbId = item?.[3]?.db_id;
@@ -56,10 +56,8 @@ export const QueueItemRow = memo(
     }, [mode, item]);
 
     const loadQueueItem = useCallback(() => {
-      if (workflow) {
-        msgLoadWorkflow(workflow, item[0]);
-      }
-    }, [workflow, item]);
+      loadQueueWorkflow(item);
+    }, [loadQueueWorkflow, item]);
 
     const archiveQueueItem = useCallback(async () => {
       await apiCall(`queue_manager/archive`, {
@@ -150,6 +148,7 @@ const executionTimeLabel = useMemo(() => {
               {mediaOutputs?.cover ? (
                 <MediaItem
                   file={mediaOutputs.cover}
+                  lazy
                   controls={false}
                   autoplay={false}
                   onClick={() => onMediaItemClick({ dbID: dbId, fileIndex: 0 })}
@@ -284,6 +283,7 @@ const executionTimeLabel = useMemo(() => {
                       <MediaItem
                         key={`${file.filename}-${file.subfolder}`}
                         file={file}
+                        lazy
                         autoplay={false}
                         onClick={() => onMediaItemClick({ dbID: dbId, fileIndex })}
                         title="Open gallery"
